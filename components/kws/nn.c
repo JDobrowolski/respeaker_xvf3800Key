@@ -138,10 +138,78 @@ int nn_ws_alloc(nn_ws *ws, const nn_model *m)
 void nn_ws_free(nn_ws *ws) { free(ws->a); free(ws->b); ws->a = ws->b = NULL; }
 
 /* ---------------------------------------------------------------- warstwy */
+#ifdef __XTENSA__
+/* ESP32-S3: madd.s oddaje wynik po kilku cyklach, a petla "s += a * b" czeka na niego za kazdym razem.
+ * Cztery kanaly wyjscia naraz = cztery niezalezne sumy bez czekania i jeden odczyt wejscia na cztery
+ * mnozenia. Petla po kanalach jest zewnetrzna: wagi leza we flashu, a najwieksza warstwa (36 KB) nie miesci
+ * sie w 32 KB pamieci podrecznej - w kolejnosci "punkt po punkcie" bylaby czytana z flasha 35 razy
+ * (53 ms zamiast 5). Kolejnosc dodawania w kanale jest taka jak w wersji ogolnej ponizej. */
+static void conv4(const nn_layer *L, const float *w, const float *b, const float *in, float *out)
+{
+    const int ic = L->ic, iw = L->iw, ih = L->ih, kh = L->kh, kw = L->kw, ws = kh * kw * ic;
+    for (int co = 0; co < L->oc; co += 4) {
+        const float *wc = w + co * ws;
+        float *o = out + co;
+        for (int oy = 0; oy < L->oh; oy++) {
+            int y0 = oy * L->sh - L->ph, ky0 = y0 < 0 ? -y0 : 0, ky1 = y0 + kh > ih ? ih - y0 : kh;
+            for (int ox = 0; ox < L->ow; ox++, o += L->oc) {
+                int x0 = ox * L->sw - L->pw, kx0 = x0 < 0 ? -x0 : 0, kx1 = x0 + kw > iw ? iw - x0 : kw;
+                float s0 = b[co], s1 = b[co + 1], s2 = b[co + 2], s3 = b[co + 3];
+                for (int ky = ky0; ky < ky1; ky++) {
+                    const float *ip = in + ((y0 + ky) * iw + x0 + kx0) * ic;
+                    const float *p0 = wc + (ky * kw + kx0) * ic, *p1 = p0 + ws, *p2 = p1 + ws, *p3 = p2 + ws;
+                    for (int n = (kx1 - kx0) * ic; n > 0; n--) {
+                        float x = *ip++;
+                        s0 += x * *p0++; s1 += x * *p1++; s2 += x * *p2++; s3 += x * *p3++;
+                    }
+                }
+                if (L->relu) {
+                    if (s0 < 0) s0 = 0;
+                    if (s1 < 0) s1 = 0;
+                    if (s2 < 0) s2 = 0;
+                    if (s3 < 0) s3 = 0;
+                }
+                o[0] = s0; o[1] = s1; o[2] = s2; o[3] = s3;
+            }
+        }
+    }
+}
+
+static void dwconv33(const nn_layer *L, const float *w, const float *b, const float *in, float *out)
+{
+    const int c = L->ic, iw = L->iw, ih = L->ih, row = iw * c;
+    for (int oy = 0; oy < L->oh; oy++)
+        for (int ox = 0; ox < L->ow; ox++) {
+            int y = oy * L->sh, x = ox * L->sw;
+            float *o = out + (oy * L->ow + ox) * c;
+            for (int ch = 0; ch < c; ch++) {
+                const float *ip = in + (y * iw + x) * c + ch, *k = w + ch * 9;
+                float s = b[ch];
+                if (y > 0 && y < ih - 1 && x > 0 && x < iw - 1) {
+                    const float *u = ip - row, *d = ip + row;
+                    s += u[-c] * k[0]; s += u[0] * k[1]; s += u[c] * k[2];
+                    s += ip[-c] * k[3]; s += ip[0] * k[4]; s += ip[c] * k[5];
+                    s += d[-c] * k[6]; s += d[0] * k[7]; s += d[c] * k[8];
+                } else {
+                    for (int ky = 0; ky < 3; ky++) for (int kx = 0; kx < 3; kx++) {
+                        int iy = y + ky - 1, ix = x + kx - 1;
+                        if (iy >= 0 && iy < ih && ix >= 0 && ix < iw) s += in[(iy * iw + ix) * c + ch] * k[ky * 3 + kx];
+                    }
+                }
+                o[ch] = L->relu && s < 0 ? 0 : s;
+            }
+        }
+}
+#endif
+
 void nn_layer_forward(const nn_layer *L, const float *p, const float *in, float *out)
 {
     const float *w = p + L->woff, *b = p + L->boff;
     int relu = L->relu;
+#ifdef __XTENSA__
+    if (L->type == NN_CONV && L->oc % 4 == 0) { conv4(L, w, b, in, out); return; }
+    if (L->type == NN_DWCONV && L->kh == 3 && L->kw == 3) { dwconv33(L, w, b, in, out); return; }
+#endif
     if (L->type == NN_CONV) {
         int ic = L->ic, iw = L->iw, ih = L->ih;
         for (int oy = 0; oy < L->oh; oy++)

@@ -14,7 +14,7 @@
       cd /d e:\Projects\C\jacTcc\Clode\respeaker_xvf3800Key
       idf.py set-target esp32s3        (tylko za pierwszym razem)
       idf.py build
-      idf.py -p COMx flash monitor     (wgrywa tez kws\models\punapu.kws do partycji "kws")
+      idf.py -p COMx flash monitor     (wgrywa tez kws\models\moje.kws do partycji "kws"; Python 3.10)
  Sprawdzone: build OK, 61% wolnego w partycji app 2 MB, PSRAM wlaczony.
  W monitorze: "wolna pamiec", "model punapu ... prog", "siec: srednio X ms na wnioskowanie".
 
@@ -23,6 +23,7 @@
  hostCPU\build.bat tcc                   (to samo przez TCC, bez SIMD - ~8x wolniej)
  hostGPU\build.bat    -> vsasr_gpu.exe   (Whisper CUDA + Piper TTS; kernels.ptx obok exe)
  kws\build.bat        -> kwstool.exe     (slowo kluczowe: record / train / test / upload)
+      kws\build.bat msvc                       (to samo przez MSVC AVX2 - trening kilka razy szybszy)
  host\build_win.bat   -> vsmic.exe       (WAV)
  TTS dolacza sie automatycznie, gdy jest tts\include (z pobierz_tts.bat).
 

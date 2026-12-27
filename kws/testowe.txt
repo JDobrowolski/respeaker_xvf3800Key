@@ -1,0 +1,36 @@
+# Nagrania tylko do testu: "kwstool train ... -bez testowe.txt" ich nie widzi, "kwstool ocen" na nich liczy wynik.
+# Nie dopisywac tu plikow po to, zeby poprawic wynik, i nie usuwac: porownania przestana miec sens.
+# --- slowo kluczowe, prawdziwe glosy
+punapu_0001.wav
+punapu_0011.wav
+punapu_0019.wav
+punapu_0028.wav
+punapu_0038.wav
+punapu_0045.wav
+punapu_0054.wav
+punapu_0062.wav
+punapu_0068.wav
+punapu_0085.wav
+punapu_04.wav
+# --- zle slowa (co piate)
+zleu_0002.wav
+zleu_0007.wav
+zleu_0012.wav
+zleu_0017.wav
+zleu_0022.wav
+zleu_0027.wav
+zleu_0032.wav
+zleapu_0077.wav
+zleapu_0082.wav
+zleapu_0089.wav
+zleapu_0094.wav
+# --- wlasna mowa
+S03-*
+S07-*
+S11-*
+# --- lektorzy, ktorych nie ma w treningu
+zera.wav
+kordas.wav
+tomker.wav
+# --- ten sam lektor co ..\testdata\wilk2.wav
+boy1.wav

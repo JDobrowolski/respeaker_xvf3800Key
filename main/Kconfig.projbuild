@@ -80,11 +80,11 @@ menu "ReSpeaker XVF3800 (strumien audio + sesja wektorowa)"
                 mono (jeden kanal wybrany ponizej), bo to wejscie modeli AI.
         choice RSX_MIC_SELECT
             prompt "Zrodlo mono strumienia (z kanalow I2S)"
-            default RSX_MIC_LEFT
+            default RSX_MIC_RIGHT
             help
                 Gdy magistrala jest stereo, ktory kanal trafia do mono strumienia.
-                XVF3800 zwykle daje przetworzony glos w jednym kanale; drugi bywa
-                referencja AEC. Domyslnie lewy (indeks 0).
+                XVF3800: lewy = do rozmow (automatyczna glosnosc, milknie, gdy gra
+                glosnik), prawy = do rozpoznawania mowy (cichszy, wzmacniany x10).
             config RSX_MIC_LEFT
                 bool "Lewy (kanal 0)"
             config RSX_MIC_RIGHT
@@ -134,7 +134,7 @@ menu "ReSpeaker XVF3800 (strumien audio + sesja wektorowa)"
         config RSX_KWS_MAX_MS
             int "Najdluzsze polecenie [ms]"
             range 2000 30000
-            default 10000
+            default 15000
         config RSX_KWS_BEEP
             bool "Krotki sygnal z glosnika po wykryciu slowa"
             default y

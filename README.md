@@ -8,7 +8,7 @@ Whisperem, wypisuje tekst i **odpowiada głosem** (Piper TTS) w głośniku ReSpe
 
 ```
             ESP32-S3 (firmware)                                  PC (TCC64)
-  XVF3800 ─I2S─> mic.c ─> historia 1,5 s ─┬─> wake.c: log-mel + sieć (kws) co 60 ms
+  XVF3800 ─I2S─> mic.c ─> historia 10 s ──┬─> wake.c: log-mel + sieć (kws) co 60 ms
                                           │     └─ wykryto ──> piknięcie, stan POLECENIE
                                           └─> audio_net.c ── AF_WAKE ──────────> vsasr: budzi się
                                                 ── AF_MIC (polecenie, z 300 ms zapasu) ─>   Whisper
@@ -22,10 +22,13 @@ Whisperem, wypisuje tekst i **odpowiada głosem** (Piper TTS) w głośniku ReSpe
 |---|---|
 | `main/` | firmware ESP-IDF 5.4: `mic.c` (historia mikrofonu), `wake.c` (słowo kluczowe, polecenie, VAD, wgrywanie modelu), `audio_net.c` (protokół v2), reszta jak w `respeaker_xvf3800` |
 | `components/kws/` | **wspólny kod C** firmware i PC: `kws_feat.c` (cechy log-mel), `nn.c` (sieć: budowa, wnioskowanie, zapis), `kws_detect.c` (plik `.kws`, detektor strumieniowy) |
-| `kws/` | `kwstool` (TCC64): nagrywanie próbek, **trening sieci**, test, wgrywanie modelu; `nn_train.c` (wsteczna propagacja, AdamW, wątki); skrypty danych; `models/punapu.kws` |
+| `kws/` | `kwstool` (TCC64): nagrywanie próbek, **trening sieci**, test, wgrywanie modelu; `nn_train.c` (wsteczna propagacja, AdamW, wątki); skrypty danych; `models/moje.kws` (używany), `models/punapu.kws` (startowy, na głosach syntezatora) |
 | `asr/` | wspólne dla hostów: Whisper (`whisper.c`), **Piper TTS** (`tts.c`), program `asr_main.c` |
 | `hostCPU/`, `hostGPU/` | `vsasr_cpu.exe` / `vsasr_gpu.exe` (Whisper na CPU / CUDA) — oba ze słowem kluczowym i TTS |
 | `tts/` | `pobierz_tts.bat` (espeak-ng, onnxruntime, polskie głosy), `specstrings.h` (podkładka dla TCC) |
+| `ZnajdzSlowo/` | szukanie słowa siecią `.kws` w plikach WAV |
+| `..\tools\Asystent\` | **asystent**: po „punapu" rozpoznaje pytanie i odpowiada głosem (Whisper + lokalny model językowy + Piper) |
+| `..\tools\nagrywarka\` | **okno do nagrywania próbek**: szuka ReSpeakera w sieci, nagrywa słowa do WAV, odtwarza w jego głośniku |
 | `host/` | `vsmic` (nagrywanie/odtwarzanie WAV) — bez zmian, działa z nowym firmware |
 
 ## Szybki start
@@ -34,7 +37,8 @@ Whisperem, wypisuje tekst i **odpowiada głosem** (Piper TTS) w głośniku ReSpe
 1. modele i składniki (raz):   models\pobierz_model.bat   tts\pobierz_tts.bat
 2. hosty:                       hostCPU\build.bat   hostGPU\build.bat   kws\build.bat
 3. firmware:                    idf.py build  &&  idf.py -p COMx flash monitor
-                                (flash wgrywa też kws\models\punapu.kws do partycji "kws")
+                                (flash wgrywa też kws\models\moje.kws do partycji "kws";
+                                ESP-IDF 5.4.1 działa tu z Pythonem 3.10)
 4. uruchom:                     hostGPU\vsasr_gpu.exe <ip> -doa
                                 -> "spię - czekam na słowo kluczowe"
                                 powiedz: "punapu ... która jest godzina?"
@@ -66,7 +70,7 @@ const float *logits = nn_forward(&m, &ws, x);              // wnioskowanie (też
 ```
 
 Model domyślny (`kwstool train -arch medium`): DS-CNN, 22 tys. parametrów, **1,24 mln MAC**
-na wnioskowanie, liczony co 60 ms; firmware co 500 wnioskowań loguje zmierzony czas.
+na wnioskowanie, liczony co 60 ms; na ESP32-S3 zajmuje 36 ms; firmware loguje ten czas i ostrzega, gdy jest za długi.
 Wagi czytane są **wprost z partycji flash** (`esp_partition_mmap`) — zero RAM na parametry.
 
 ### Dane do treningu (`kws\dataset\`)
@@ -82,10 +86,12 @@ Pomocnicze: `pobierz_negatywy.bat` (polska mowa z LibriVox, domena publiczna),
 
 Trening: `kwstool train dataset -o models\moje.kws -keyword punapu` (60 epok ≈ 4 min na 20
 wątkach). Augmentacja: tempo ±10 %, poziom, szum syntetyczny / z plików / mowa w tle, a także
-„ucięte słowo" jako przykład negatywny. Na końcu program **sam dobiera próg** (zero alarmów na
-wydzielonej mowie, ≤ 10 % na podobnych słowach) i drukuje tabelę: skuteczność vs. alarmy.
+„ucięte słowo" (sam początek lub koniec) jako przykład negatywny, pogłos i różna barwa mikrofonu. Na końcu program **sam dobiera próg** (zero alarmów na
+wydzielonej mowie, ≤ 5 % na krótkich negatywach, opcja `-podobne`) i drukuje tabelę: skuteczność vs. alarmy.
 Nowy model bez flashowania: `kwstool upload <ip> models\moje.kws`; próg zmienisz też w sesji
 wektorowej (suwak) albo `AF_THR`.
+
+**Używany model** `kws/models/moje.kws` (prawdziwe głosy, 2026-12-27): wyniki w `kws/PLAN.md`.
 
 **Zmierzone** (model startowy `kws/models/punapu.kws`, trenowany na głosach syntezatora +
 40 min polskiej mowy; test na **niewidzianym** 5-minutowym rozdziale audiobooka z wstawionymi
@@ -118,7 +124,8 @@ GPU dla TTS: brak cuDNN wyklucza onnxruntime-CUDA, więc `-ttsgpu` używa **Dire
 
 ## Protokół v2 (`main/audio_proto.h`)
 
-Powitanie: bajt 7 = flagi (`AUDIO_FL_KWS`, `AUDIO_FL_MODEL`). Nowe ramki:
+Powitanie: bajt 7 = flagi (`AUDIO_FL_KWS`, `AUDIO_FL_MODEL`). Nowe ramki
+(`F` i `I` tylko gdy urządzenie zgłasza flagę `AUDIO_FL_ASYST`):
 
 | Ramka | Kierunek | Treść |
 |---|---|---|
@@ -127,17 +134,23 @@ Powitanie: bajt 7 = flagi (`AUDIO_FL_KWS`, `AUDIO_FL_MODEL`). Nowe ramki:
 | `E` AF_END | urządzenie → host | koniec: cisza / limit / brak mowy / host |
 | `L` AF_LISTEN | host → urządzenie | 1 = słuchaj teraz (bez słowa), 0 = przerwij |
 | `T` AF_THR | host → urządzenie | próg 0..255 (0 = z modelu), zapis w NVS |
+| `F` AF_FLUSH | host → urządzenie | wyrzuć dźwięk czekający w głośniku (przerwanie odpowiedzi) |
+| `I` AF_LED | host → urządzenie | diody: 0 zwykle, 1 myślę, 2 mówię |
 | `X` AF_MODEL | host → urządzenie | wgrywanie `.kws`: begin / dane / end + CRC → `S` „OK …" |
 
 `AF_REC 1` nadal włącza stały strumień (`vsmic record`, `kwstool record`, `vsasr -cont`).
 
 ## Firmware — co się zmieniło
 
-- `mic.c`: jeden czytelnik I2S → historia 1,5 s z bezwzględnym licznikiem próbek; detektor i
+- `mic.c`: jeden czytelnik I2S → historia 10 s (zadyszka Wi-Fi nie wycina kawałka polecenia) z bezwzględnym licznikiem próbek; detektor i
   sieć czytają z własnych pozycji (zapas „sprzed wykrycia" = cofnięta pozycja).
 - `wake.c` (rdzeń 1): detektor, piknięcie, polecenie kończone VAD-em na urządzeniu (cisza
-  800 ms / brak mowy 4 s / limit 10 s — `menuconfig → Słowo kluczowe`).
-- Partycja `kws` (256 KB, `partitions.csv`); `idf.py flash` wgrywa do niej `kws/models/punapu.kws`.
+  800 ms / brak mowy 4 s / limit 15 s — `menuconfig → Słowo kluczowe`).
+- Partycja `kws` (256 KB, `partitions.csv`); `idf.py flash` wgrywa do niej `kws/models/moje.kws`.
+- **Prawy kanał XVF3800** (dla rozpoznawania mowy, wzmocniony 10×; `menuconfig → Zrodlo mono strumienia`): lewy milknie,
+  gdy gra głośnik, i nie dało się przerwać odpowiedzi słowem „punapu". Próbki do treningu nagrane przed tą zmianą są z lewego.
+- Sieć na ESP32 liczy po 4 kanały naraz i czyta wagi z flasha raz na warstwę: 36 ms zamiast 103 ms.
+- Próg ustawiony ręcznie dotyczy tylko modelu, przy którym go ustawiono; nowy model zaczyna od własnego.
 - **PSRAM** (XIAO ESP32-S3 = ESP32-S3R8, 8 MB octal): historia mikrofonu i bufor głośnika w
   PSRAM, bufory sieci w szybkim RAM. Bez PSRAM firmware też startuje (log pokazuje wolny RAM).
 - CPU 240 MHz, optymalizacja `-O2`.
@@ -148,8 +161,11 @@ Powitanie: bajt 7 = flagi (`AUDIO_FL_KWS`, `AUDIO_FL_MODEL`). Nowe ramki:
 
 Bez zmian względem `respeaker_xvf3800`: I2S BCLK/WS/DIN/DOUT = 8/7/43/44 (ESP32 = slave,
 48 kHz/32-bit/stereo → strumień 16 kHz mono), I2C 5/6 @ 0x2C, konsola przez USB Serial/JTAG,
-provisioning Wi-Fi i sesja wektorowa jak w `vsled_esp32c6`. Numery `RESID`/`CMD` XVF3800
-(`main/xvf3800.h`) — do sprawdzenia dla Twojego obrazu XMOS (DOA).
+provisioning Wi-Fi i sesja wektorowa jak w `vsled_esp32c6`. Rejestry XVF3800
+(`main/xvf3800.c`: diody, kierunek) według [listy Seeed](https://wiki.seeedstudio.com/respeaker_xvf_3800_i2c_list/).
+
+**Znany kłopot na tym egzemplarzu (2026-12-27):** linia I2C SCL (GPIO6) jest stale w stanie niskim, także przed startem
+sterownika i po odłączeniu zasilania, więc diody i kierunek nie działają. Dźwięk (I2S) działa. Firmware ponawia próbę co 5 s.
 
 ## Budowanie
 

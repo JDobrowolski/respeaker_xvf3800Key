@@ -35,6 +35,7 @@
 /* flagi powitania (bajt 7) */
 #define AUDIO_FL_KWS    0x01   /* urzadzenie obsluguje slowo kluczowe */
 #define AUDIO_FL_MODEL  0x02   /* model slowa kluczowego wczytany - nasluchuje */
+#define AUDIO_FL_ASYST  0x04   /* rozumie AF_FLUSH i AF_LED */
 
 /* urzadzenie -> klient */
 #define AF_MIC     'M'   /* dane PCM z mikrofonu (s16le, interleaved wg channels) */
@@ -60,6 +61,9 @@
 #define AF_MODEL_BEGIN 0   /* + u32 rozmiar pliku .kws */
 #define AF_MODEL_DATA  1   /* + kolejny kawalek pliku */
 #define AF_MODEL_END   2   /* + u32 crc32 calego pliku -> odpowiedz AF_STATUS */
+
+#define AF_FLUSH   'F'   /* bez danych: wyrzuc dzwiek czekajacy w buforze glosnika (przerwanie wypowiedzi) */
+#define AF_LED     'I'   /* u8 diody: 0 = zwykly efekt, 1 = mysle, 2 = mowie (po slowie "slucham" ustawia urzadzenie) */
 
 /* obie strony */
 #define AF_PING    'p'   /* u8 (dowolny) - utrzymanie polaczenia / pomiar */

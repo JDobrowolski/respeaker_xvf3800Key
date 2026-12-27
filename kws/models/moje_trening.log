@@ -1,0 +1,96 @@
+dane: slowo 76 plikow (trening 65, walidacja 11), negatywy 345 krotkich + 71 dlugich (194.8 min), szum 0 plikow
+      wlasne nagrania w treningu: 39 krotkich, 37 dlugich; odlozone do testu: 44
+siec: 11 warstw, 22098 parametrow, 1.24 mln MAC na wnioskowanie, 6 watkow
+epoka: 8320 przykladow (2080 ze slowem), paczka 64
+epoka  1/60  lr 0.0030  strata 0.435  traf 79.7%  | walidacja: wykryte 77.3%  falszywe 0.67%  (3.2 s)  *
+epoka  2/60  lr 0.0030  strata 0.261  traf 89.1%  | walidacja: wykryte 77.3%  falszywe 0.00%  (3.2 s)  *
+epoka  3/60  lr 0.0030  strata 0.185  traf 93.0%  | walidacja: wykryte 95.5%  falszywe 3.33%  (3.2 s)  *
+epoka  4/60  lr 0.0030  strata 0.159  traf 93.9%  | walidacja: wykryte 97.0%  falszywe 0.67%  (3.2 s)  *
+epoka  5/60  lr 0.0030  strata 0.137  traf 95.0%  | walidacja: wykryte 95.5%  falszywe 0.17%  (3.2 s)  *
+epoka  6/60  lr 0.0030  strata 0.116  traf 95.8%  | walidacja: wykryte 90.9%  falszywe 0.00%  (3.3 s)
+epoka  7/60  lr 0.0029  strata 0.097  traf 96.6%  | walidacja: wykryte 100.0%  falszywe 1.33%  (3.2 s)
+epoka  8/60  lr 0.0029  strata 0.092  traf 96.7%  | walidacja: wykryte 100.0%  falszywe 0.33%  (3.3 s)  *
+          pomylki na treningowej mowie (wynik >= 0.30): 642
+epoka  9/60  lr 0.0029  strata 0.121  traf 95.6%  | walidacja: wykryte 87.9%  falszywe 0.33%  (26.2 s)
+epoka 10/60  lr 0.0028  strata 0.101  traf 96.3%  | walidacja: wykryte 100.0%  falszywe 0.50%  (3.2 s)
+epoka 11/60  lr 0.0028  strata 0.087  traf 97.1%  | walidacja: wykryte 98.5%  falszywe 0.33%  (3.2 s)
+epoka 12/60  lr 0.0028  strata 0.076  traf 97.3%  | walidacja: wykryte 100.0%  falszywe 0.33%  (3.2 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 67
+epoka 13/60  lr 0.0027  strata 0.108  traf 96.2%  | walidacja: wykryte 100.0%  falszywe 0.67%  (25.9 s)
+epoka 14/60  lr 0.0027  strata 0.082  traf 97.3%  | walidacja: wykryte 100.0%  falszywe 0.50%  (3.2 s)
+epoka 15/60  lr 0.0026  strata 0.079  traf 97.3%  | walidacja: wykryte 100.0%  falszywe 0.67%  (3.2 s)
+epoka 16/60  lr 0.0026  strata 0.070  traf 97.6%  | walidacja: wykryte 100.0%  falszywe 1.00%  (3.3 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 377
+epoka 17/60  lr 0.0025  strata 0.069  traf 97.6%  | walidacja: wykryte 100.0%  falszywe 0.67%  (26.0 s)
+epoka 18/60  lr 0.0025  strata 0.069  traf 97.7%  | walidacja: wykryte 87.9%  falszywe 0.17%  (3.3 s)
+epoka 19/60  lr 0.0024  strata 0.065  traf 97.9%  | walidacja: wykryte 100.0%  falszywe 0.17%  (3.2 s)  *
+epoka 20/60  lr 0.0023  strata 0.058  traf 98.0%  | walidacja: wykryte 100.0%  falszywe 1.00%  (3.3 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 675
+epoka 21/60  lr 0.0023  strata 0.059  traf 98.2%  | walidacja: wykryte 100.0%  falszywe 0.33%  (26.0 s)
+epoka 22/60  lr 0.0022  strata 0.052  traf 98.2%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.4 s)  *
+epoka 23/60  lr 0.0021  strata 0.058  traf 98.1%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.4 s)
+epoka 24/60  lr 0.0021  strata 0.055  traf 98.3%  | walidacja: wykryte 100.0%  falszywe 0.33%  (3.4 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 77
+epoka 25/60  lr 0.0020  strata 0.054  traf 98.2%  | walidacja: wykryte 98.5%  falszywe 0.17%  (26.9 s)
+epoka 26/60  lr 0.0019  strata 0.049  traf 98.4%  | walidacja: wykryte 100.0%  falszywe 0.67%  (3.4 s)
+epoka 27/60  lr 0.0019  strata 0.046  traf 98.6%  | walidacja: wykryte 100.0%  falszywe 0.83%  (3.4 s)
+epoka 28/60  lr 0.0018  strata 0.044  traf 98.4%  | walidacja: wykryte 100.0%  falszywe 0.17%  (3.4 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 102
+epoka 29/60  lr 0.0017  strata 0.053  traf 98.4%  | walidacja: wykryte 100.0%  falszywe 0.17%  (27.0 s)
+epoka 30/60  lr 0.0016  strata 0.042  traf 98.6%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.4 s)
+epoka 31/60  lr 0.0015  strata 0.041  traf 98.6%  | walidacja: wykryte 100.0%  falszywe 0.50%  (3.3 s)
+epoka 32/60  lr 0.0015  strata 0.045  traf 98.5%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.4 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 26
+epoka 33/60  lr 0.0014  strata 0.039  traf 98.7%  | walidacja: wykryte 100.0%  falszywe 0.00%  (25.8 s)
+epoka 34/60  lr 0.0013  strata 0.037  traf 98.7%  | walidacja: wykryte 100.0%  falszywe 0.00%  (6.9 s)
+epoka 35/60  lr 0.0012  strata 0.039  traf 98.7%  | walidacja: wykryte 100.0%  falszywe 0.00%  (7.7 s)
+epoka 36/60  lr 0.0012  strata 0.034  traf 98.8%  | walidacja: wykryte 100.0%  falszywe 0.50%  (7.9 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 184
+epoka 37/60  lr 0.0011  strata 0.041  traf 98.5%  | walidacja: wykryte 100.0%  falszywe 0.33%  (28.5 s)
+epoka 38/60  lr 0.0010  strata 0.035  traf 98.8%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 39/60  lr 0.0010  strata 0.034  traf 98.9%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 40/60  lr 0.0009  strata 0.031  traf 99.1%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.3 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 30
+epoka 41/60  lr 0.0008  strata 0.037  traf 98.8%  | walidacja: wykryte 100.0%  falszywe 0.00%  (25.3 s)
+epoka 42/60  lr 0.0008  strata 0.026  traf 99.2%  | walidacja: wykryte 100.0%  falszywe 0.17%  (3.2 s)
+epoka 43/60  lr 0.0007  strata 0.033  traf 99.0%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 44/60  lr 0.0006  strata 0.026  traf 99.2%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.3 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 73
+epoka 45/60  lr 0.0006  strata 0.030  traf 99.1%  | walidacja: wykryte 100.0%  falszywe 0.00%  (25.4 s)
+epoka 46/60  lr 0.0005  strata 0.036  traf 98.9%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 47/60  lr 0.0005  strata 0.031  traf 98.8%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 48/60  lr 0.0004  strata 0.029  traf 99.1%  | walidacja: wykryte 100.0%  falszywe 0.17%  (3.4 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 26
+epoka 49/60  lr 0.0004  strata 0.034  traf 98.9%  | walidacja: wykryte 100.0%  falszywe 0.00%  (25.3 s)
+epoka 50/60  lr 0.0003  strata 0.030  traf 99.0%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 51/60  lr 0.0003  strata 0.033  traf 99.0%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 52/60  lr 0.0003  strata 0.028  traf 99.1%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.3 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 34
+epoka 53/60  lr 0.0002  strata 0.029  traf 99.1%  | walidacja: wykryte 100.0%  falszywe 0.00%  (25.2 s)
+epoka 54/60  lr 0.0002  strata 0.023  traf 99.3%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 55/60  lr 0.0002  strata 0.022  traf 99.4%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 56/60  lr 0.0001  strata 0.020  traf 99.3%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.3 s)
+          pomylki na treningowej mowie (wynik >= 0.30): 5
+epoka 57/60  lr 0.0001  strata 0.029  traf 99.1%  | walidacja: wykryte 100.0%  falszywe 0.00%  (25.2 s)
+epoka 58/60  lr 0.0001  strata 0.023  traf 99.3%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.2 s)
+epoka 59/60  lr 0.0001  strata 0.021  traf 99.5%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.3 s)
+epoka 60/60  lr 0.0001  strata 0.023  traf 99.3%  | walidacja: wykryte 100.0%  falszywe 0.00%  (3.3 s)
+
+prog | wykryte (czysto / 15 dB / 5 dB) | alarmy/h na mowie (40 min) | falszywe na 50 krotkich negatywach
+0.30 |   100.0%  100.0%  100.0%           |   21.0                 |   0.0%
+0.35 |   100.0%  100.0%  100.0%           |   15.0                 |   0.0%
+0.40 |   100.0%  100.0%  100.0%           |   10.5                 |   0.0%
+0.45 |   100.0%  100.0%  100.0%           |    9.0                 |   0.0%
+0.50 |   100.0%  100.0%  100.0%           |    7.5                 |   0.0%
+0.55 |   100.0%  100.0%  100.0%           |    7.5                 |   0.0%
+0.60 |   100.0%  100.0%  100.0%           |    3.0                 |   0.0%
+0.65 |   100.0%  100.0%  100.0%           |    3.0                 |   0.0%
+0.70 |   100.0%  100.0%  100.0%           |    3.0                 |   0.0%
+0.75 |   100.0%  100.0%  100.0%           |    3.0                 |   0.0%
+0.80 |   100.0%  100.0%  100.0%           |    1.5                 |   0.0%
+0.85 |   100.0%  100.0%  100.0%           |    1.5                 |   0.0%
+0.87 |   100.0%  100.0%  100.0%           |    0.0                 |   0.0%   <- wybrany
+0.90 |   100.0%   90.9%  100.0%           |    0.0                 |   0.0%
+0.95 |   100.0%   90.9%   81.8%           |    0.0                 |   0.0%
+
+zapisano C:\Users\PCBIG\AppData\Local\Temp\tren\s1.kws: slowo "punapu", prog 0.87, 88888 bajtow

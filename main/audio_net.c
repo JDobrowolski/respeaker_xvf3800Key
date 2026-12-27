@@ -15,6 +15,7 @@
 #include "audio.h"
 #include "mic.h"
 #include "wake.h"
+#include "xvf3800.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
@@ -36,7 +37,7 @@ static int send_all(int s, const void *buf, int len)
     const uint8_t *p = buf;
     while (len > 0) {
         int n = (int)send(s, p, (size_t)len, 0);
-        if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        if (n < 0 && errno == EINTR) continue;           /* EAGAIN = minal SO_SNDTIMEO: hosta juz nie ma */
         if (n <= 0) return -1;
         p += n; len -= n;
     }
@@ -61,7 +62,7 @@ static int send_hello(int s)
     h[4] = AUDIO_PROTO_VERSION;
     h[5] = (uint8_t)audio_channels();
     h[6] = AUDIO_BITS;
-    h[7] = AUDIO_FL_KWS | (wake_model_ok() ? AUDIO_FL_MODEL : 0);
+    h[7] = AUDIO_FL_KWS | AUDIO_FL_ASYST | (wake_model_ok() ? AUDIO_FL_MODEL : 0);
     h[8] = (uint8_t)(sr & 0xFF);
     h[9] = (uint8_t)((sr >> 8) & 0xFF);
     h[10] = (uint8_t)((sr >> 16) & 0xFF);
@@ -83,6 +84,12 @@ static int on_frame(int s, cli_t *c, uint8_t type, const uint8_t *d, int len)
     switch (type) {
     case AF_PLAY:
         audio_write_spk(d, len);
+        break;
+    case AF_FLUSH:
+        audio_spk_flush();
+        break;
+    case AF_LED:
+        if (len >= 1 && wake_state() == WAKE_LISTEN) xvf_led(d[0] <= XVF_LED_SPEAK ? (xvf_led_t)d[0] : XVF_LED_IDLE);
         break;
     case AF_VOLUME:
         if (len >= 1) audio_set_volume(d[0]);
@@ -130,7 +137,7 @@ static int pump(int s, uint32_t *pos, uint32_t limit)
         int want = (int)(limit - *pos);
         if (want > MIC_CHUNK) want = MIC_CHUNK;
         int n = mic_read(*pos, buf, want);
-        if (n < 0) { *pos = mic_wpos(); ESP_LOGW(TAG, "siec nie nadaza - przeskok w historii"); return 0; }
+        if (n < 0) { *pos = mic_wpos() - MIC_HIST_SAMPLES + 8000; ESP_LOGW(TAG, "siec nie nadaza - przeskok w historii"); return 0; }
         if (n == 0) return 0;
         if (send_frame(s, AF_MIC, buf, n * 2) < 0) return -1;
         *pos += n;
@@ -142,6 +149,13 @@ static void handle_client(int cs)
 {
     s_clients = 1;
     setsockopt(cs, IPPROTO_TCP, TCP_NODELAY, &(int){ 1 }, sizeof(int));
+    /* komputer uspiony albo odlaczony bez pozegnania: po ok. 20 s zwalniamy gniazdo nastepnemu */
+    setsockopt(cs, SOL_SOCKET, SO_KEEPALIVE, &(int){ 1 }, sizeof(int));
+    setsockopt(cs, IPPROTO_TCP, TCP_KEEPIDLE, &(int){ 10 }, sizeof(int));
+    setsockopt(cs, IPPROTO_TCP, TCP_KEEPINTVL, &(int){ 3 }, sizeof(int));
+    setsockopt(cs, IPPROTO_TCP, TCP_KEEPCNT, &(int){ 3 }, sizeof(int));
+    struct timeval st = { 4, 0 };
+    setsockopt(cs, SOL_SOCKET, SO_SNDTIMEO, &st, sizeof st);
     if (send_hello(cs) < 0) { s_clients = 0; closesocket(cs); return; }
 
     cli_t c = { 0 };
@@ -221,6 +235,7 @@ static void handle_client(int cs)
     }
     if (c.cmd) wake_cmd_done();
     s_clients = 0;
+    xvf_led(XVF_LED_IDLE);
     closesocket(cs);
     ESP_LOGI(TAG, "polaczenie audio zakonczone");
 }

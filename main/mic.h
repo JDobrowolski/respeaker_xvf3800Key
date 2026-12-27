@@ -1,6 +1,6 @@
 /*
  * mic.h - jedyny odbiorca mikrofonu I2S: task czyta audio_read_mic i zapisuje do historii
- * (pierscien 1,5 s). Kazdy uzytkownik (slowo kluczowe, strumien sieciowy) czyta z wlasnej
+ * (pierscien 10 s). Kazdy uzytkownik (slowo kluczowe, strumien sieciowy) czyta z wlasnej
  * pozycji - bezwzglednego numeru probki - wiec "audio sprzed chwili" to po prostu pozycja
  * cofnieta o N probek.
  */
@@ -11,7 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define MIC_HIST_SAMPLES (16000 * 3 / 2)
+#define MIC_HIST_SAMPLES (16000 * 10)     /* 320 KB w PSRAM: zadyszka Wi-Fi nie moze wyciac kawalka polecenia */
 
 void     mic_start(void);
 uint32_t mic_wpos(void);                                /* ile probek zapisano od startu */

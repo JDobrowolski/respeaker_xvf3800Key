@@ -52,7 +52,7 @@ static void mic_task(void *arg)
 
 void mic_start(void)
 {
-    /* PSRAM jesli jest (48 KB nie musi byc w szybkim RAM - zapis co 20 ms) */
+    /* PSRAM (320 KB, nie musi byc w szybkim RAM - zapis co 20 ms) */
     s_hist = (int16_t *)heap_caps_calloc_prefer(MIC_HIST_SAMPLES, sizeof(int16_t), 2,
                                                 MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
     configASSERT(s_hist);

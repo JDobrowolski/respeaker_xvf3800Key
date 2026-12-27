@@ -7,7 +7,7 @@
  *                   (48000/16000 = 3) -> mono s16le 16 kHz;
  *  - TX (glosnik):  mono s16le 16 kHz od hosta -> interpolacja x DECIM ->
  *                   duplikacja na kanaly -> I2S 48k/stereo/32b.
- * Glosnosc i wzmocnienie dzialaja programowo (zawsze) oraz przez XVF3800 (best-effort).
+ * Glosnosc i wzmocnienie sa programowe.
  */
 #include <string.h>
 #include <math.h>
@@ -72,6 +72,7 @@ static volatile uint32_t s_ver = 1;
 static int16_t           s_spk_prev = 0;    /* ostatnia probka glosnika (do interpolacji) */
 static StreamBufferHandle_t s_spk_sb;       /* PCM mono s16 @ STREAM_RATE czekajacy na I2S */
 static volatile TickType_t  s_spk_last_push; /* kiedy siec ostatnio dorzucila dane */
+static volatile int      s_beep, s_flush;   /* zyczenia dla spk_task; do bufora pisze tylko zadanie sieci */
 
 int audio_sample_rate(void) { return STREAM_RATE; }
 int audio_channels(void)    { return 1; }   /* strumien zawsze mono (wejscie AI) */
@@ -84,6 +85,10 @@ static int16_t clamp16(int32_t v)
     return (int16_t)v;
 }
 
+/* Prawy kanal XVF3800 (do rozpoznawania mowy) jest o ok. 20 dB cichszy od lewego (rozmowy: z automatyczna
+ * regulacja glosnosci). Za to lewy milknie, gdy gra glosnik - slowa kluczowego nie bylo wtedy slychac. */
+#define RIGHT_GAIN 10
+
 /* jedna ramka I2S (WIRE_CH slotow) -> jedna probka mono w skali 16-bit */
 #if SLOT32
 static inline int32_t frame_to_mono(const int32_t *f)
@@ -92,7 +97,7 @@ static inline int32_t frame_to_mono(const int32_t *f)
     #if CONFIG_RSX_MIC_MIX
         return ((f[0] >> 16) + (f[1] >> 16)) / 2;
     #elif CONFIG_RSX_MIC_RIGHT
-        return f[1] >> 16;
+        return (int32_t)(((int64_t)f[1] * RIGHT_GAIN) >> 16);
     #else
         return f[0] >> 16;
     #endif
@@ -107,7 +112,7 @@ static inline int32_t frame_to_mono(const int16_t *f)
     #if CONFIG_RSX_MIC_MIX
         return ((int32_t)f[0] + f[1]) / 2;
     #elif CONFIG_RSX_MIC_RIGHT
-        return f[1];
+        return (int32_t)f[1] * RIGHT_GAIN;
     #else
         return f[0];
     #endif
@@ -256,12 +261,38 @@ static void spk_out(const int16_t *in, int incount)
 /* Odtwarzanie z bufora. Start dopiero po zebraniu SPK_PREBUF_MS (albo gdy siec przestala
  * dosylac - koncowka krotkiego nagrania). Po niedoborze wraca do zbierania; I2S w tym czasie
  * gra cisze (auto_clear), zamiast powtarzac stare bufory. */
+static void tone(float hz, int ms, float amp)                /* lagodne zbocza 10 ms */
+{
+    int16_t b[SPK_BLK];
+    int n = STREAM_RATE / 1000 * ms, e = STREAM_RATE / 100;
+    for (int i = 0; i < n; i += SPK_BLK) {
+        for (int k = 0; k < SPK_BLK; k++) {
+            int j = i + k;
+            float env = j >= n ? 0 : j < e ? (float)j / e : j > n - e ? (float)(n - j) / e : 1.0f;
+            b[k] = (int16_t)(amp * env * sinf(2.0f * 3.14159265f * hz * j / STREAM_RATE));
+        }
+        spk_out(b, SPK_BLK);
+    }
+}
+
 static void spk_task(void *arg)
 {
     (void)arg;
     int16_t blk[SPK_BLK];
     bool playing = false;
     for (;;) {
+        if (s_flush) {
+            while (xStreamBufferReceive(s_spk_sb, blk, sizeof blk, 0) > 0) { }
+            playing = false;
+            s_spk_prev = 0;
+            s_flush = 0;
+        }
+        if (s_beep) {
+            int k = s_beep;
+            s_beep = 0;
+            if (k == AUDIO_BEEP_ERR) { tone(440, 90, 5000); tone(0, 60, 0); tone(330, 140, 5000); }
+            else tone(1000, 100, 6000);
+        }
         if (!playing) {
             size_t avail = xStreamBufferBytesAvailable(s_spk_sb);
             bool tail = avail > 0 &&
@@ -285,6 +316,16 @@ static void spk_task(void *arg)
 
 /* Glosnik: dokleja mono s16le @ STREAM_RATE do bufora. Gdy bufor pelny - czeka (do 1 s),
  * co przez TCP spowalnia nadawce (naturalna kontrola przeplywu). */
+void audio_beep(int kind) { s_beep = kind; }
+
+void audio_spk_flush(void)
+{
+#if CONFIG_RSX_I2S_DOUT_GPIO >= 0
+    s_flush = 1;
+    for (int i = 0; i < 100 && s_flush; i++) vTaskDelay(1);   /* dane wyslane pozniej juz nie przepadna */
+#endif
+}
+
 int audio_write_spk(const void *src, int bytes)
 {
 #if CONFIG_RSX_I2S_DOUT_GPIO < 0
@@ -303,7 +344,6 @@ void audio_set_volume(int pct)
     s_volume = pct;
     s_vol_f = (float)pct / 100.0f;
     s_ver++;
-    xvf_set_volume(pct);                            /* best-effort */
 }
 int audio_get_volume(void) { return s_volume; }
 
@@ -313,7 +353,6 @@ void audio_set_mic_gain(int db)
     s_mic_gain = db;
     s_gain_f = powf(10.0f, (float)db / 20.0f);
     s_ver++;
-    xvf_set_mic_gain(db);                            /* best-effort */
 }
 int audio_get_mic_gain(void) { return s_mic_gain; }
 

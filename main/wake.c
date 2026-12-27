@@ -10,6 +10,7 @@
 #include "audio.h"
 #include "audio_net.h"
 #include "audio_proto.h"
+#include "xvf3800.h"
 #include "kws_detect.h"
 #include "esp_partition.h"
 #include "esp_timer.h"
@@ -24,6 +25,7 @@ static const char *TAG = "wake";
 
 #define HOP KWS_HOP
 #define MS2S(ms) ((uint32_t)(ms) * 16u)
+#define CMD_SKIP_MS 350
 
 static SemaphoreHandle_t s_lock;               /* model / detektor */
 static portMUX_TYPE      s_mux = portMUX_INITIALIZER_UNLOCKED;   /* stan polecenia */
@@ -69,11 +71,26 @@ void wake_cmd_done(void)
     portENTER_CRITICAL(&s_mux);
     s_state = WAKE_LISTEN;
     portEXIT_CRITICAL(&s_mux);
+    xvf_led(XVF_LED_IDLE);                       /* host moze od razu ustawic "mysle" (AF_LED) */
     s_ver++;
 }
 
 void wake_listen_now(void) { s_req_listen = true; }
 void wake_cancel(void) { s_req_cancel = true; }
+
+/* prog z suwaka pasuje tylko do sieci, dla ktorej byl ustawiony */
+static uint32_t model_id(void) { return kws_crc32(s_model.p, sizeof(float) * (size_t)s_model.nparams); }
+
+static void check_user_threshold(void)          /* po wczytaniu modelu */
+{
+    nvs_handle_t h;
+    uint32_t id = 0;
+    if (s_thr_user <= 0) return;
+    if (nvs_open("kws", NVS_READONLY, &h) == ESP_OK) { nvs_get_u32(h, "thrid", &id); nvs_close(h); }
+    if (id == model_id()) return;
+    ESP_LOGW(TAG, "prog %.2f ustawiono dla innej sieci - wracam do progu z modelu", s_thr_user);
+    s_thr_user = 0;
+}
 
 static void apply_threshold(void)
 {
@@ -91,6 +108,7 @@ void wake_set_threshold(float t)
     nvs_handle_t h;
     if (nvs_open("kws", NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_u8(h, "thr", (uint8_t)(t * 255 + 0.5f));
+        if (s_ok) nvs_set_u32(h, "thrid", model_id());
         nvs_commit(h);
         nvs_close(h);
     }
@@ -127,8 +145,9 @@ static int model_load(char *msg, int msgsz)     /* pod s_lock */
         snprintf(msg, msgsz, "BLAD brak pamieci na detektor");
         return -1;
     }
+    check_user_threshold();
+    s_ok = true;                                 /* przed progiem: wake_threshold() pyta o wczytany model */
     apply_threshold();
-    s_ok = true;
     snprintf(msg, msgsz, "OK model \"%s\", %d parametrow, %.2f mln MAC, prog %.2f",
              s_meta.keyword, s_model.nparams, nn_macs(&s_model) / 1e6, wake_threshold());
     return 0;
@@ -174,15 +193,12 @@ int wake_model_end(uint32_t crc, char *msg, int msgsz)
 }
 
 /* ---------------------------------------------------------------- polecenie */
-static void beep(void)
+static void beep(int kind)
 {
 #if CONFIG_RSX_KWS_BEEP
-    static int16_t t[1600];                          /* 100 ms, 1 kHz, lagodne zbocza */
-    for (int i = 0; i < 1600; i++) {
-        float env = i < 160 ? i / 160.0f : (i > 1440 ? (1600 - i) / 160.0f : 1.0f);
-        t[i] = (int16_t)(6000.0f * env * sinf(2.0f * 3.14159265f * 1000.0f * i / 16000.0f));
-    }
-    audio_write_spk(t, sizeof t);
+    audio_beep(kind);
+#else
+    (void)kind;
 #endif
 }
 
@@ -194,7 +210,7 @@ static void start_cmd(uint32_t pos, uint8_t score, uint32_t preroll)
         snprintf(s_event, sizeof s_event, "wykryto (%.2f) - brak hosta, nie wysylam", score / 255.0f);
         ESP_LOGI(TAG, "%s", s_event);
         s_ver++;
-        beep();
+        beep(AUDIO_BEEP_ERR);
         return;
     }
     portENTER_CRITICAL(&s_mux);
@@ -209,11 +225,13 @@ static void start_cmd(uint32_t pos, uint8_t score, uint32_t preroll)
     snprintf(s_event, sizeof s_event, "wykryto (%.2f) - nagrywam polecenie", score / 255.0f);
     ESP_LOGI(TAG, "%s, kierunek %d", s_event, deg);
     s_ver++;
-    beep();
+    xvf_led(XVF_LED_LISTEN);
+    beep(AUDIO_BEEP_OK);
 }
 
 static void end_cmd(uint32_t pos, int reason)
 {
+    if (pos == 0) pos = 1;                       /* 0 znaczy "jeszcze trwa" */
     portENTER_CRITICAL(&s_mux);
     if (s_state == WAKE_CMD && s_cmd.end == 0) { s_cmd.end = pos; s_cmd.reason = reason; }
     portEXIT_CRITICAL(&s_mux);
@@ -235,8 +253,8 @@ static void kws_task(void *arg)
     int16_t hop[HOP];
     uint32_t pos = mic_wpos();
     float nf = 0;
-    bool nf_init = false, heard = false;
-    int sil = 0, nspeech = 0;
+    bool nf_init = false, heard = false, told = false;
+    int sil = 0, nspeech = 0, since = 0;
     int64_t t_inf = 0;
     int n_inf = 0;
     for (;;) {
@@ -244,7 +262,10 @@ static void kws_task(void *arg)
         for (;;) {
             uint32_t w = mic_wpos();
             if (w - pos < HOP) break;
-            if (w - pos > MIC_HIST_SAMPLES - HOP) pos = w - HOP;   /* nie nadazamy - przeskok */
+            if (w - pos > MIC_HIST_SAMPLES - HOP) {
+                pos = w - HOP;
+                ESP_LOGW(TAG, "nie nadazam - przeskok w dzwieku");
+            }
             if (mic_read(pos, hop, HOP) != HOP) { pos = mic_wpos(); break; }
             pos += HOP;
 
@@ -261,8 +282,12 @@ static void kws_task(void *arg)
             }
             float sc = s_det ? s_det->score : 0;
             xSemaphoreGive(s_lock);
-            if (n_inf == 500) {
-                ESP_LOGI(TAG, "siec: srednio %.1f ms na wnioskowanie", t_inf / 500.0 / 1000.0);
+            if (n_inf == 100) {                          /* musi sie zmiescic w stride * 20 ms, inaczej gubimy dzwiek */
+                float ms = t_inf / 100.0f / 1000.0f, max = s_meta.stride * 20.0f;
+                bool slow = ms > 0.8f * max;
+                if (slow) ESP_LOGW(TAG, "siec za wolna: %.1f ms na wnioskowanie, jest %.0f ms", ms, max);
+                else if (!told) ESP_LOGI(TAG, "siec: %.1f ms na wnioskowanie (jest %.0f ms)", ms, max);
+                told = true;
                 t_inf = 0; n_inf = 0;
             }
 
@@ -270,14 +295,15 @@ static void kws_task(void *arg)
             if (!nf_init) { nf = e; nf_init = true; }
             bool sp = e > nf + 9.0f && e > 30.0f;
             if (!sp) nf = e < nf ? 0.7f * nf + 0.3f * e : 0.98f * nf + 0.02f * e;
+            else nf += 0.02f;                            /* tlo, ktore zrobilo sie glosniejsze na stale (1 dB/s) */
 
             if (s_state == WAKE_LISTEN) {
                 if (s_req_listen) {
                     s_req_listen = false;
-                    heard = false; sil = 0; nspeech = 0;
+                    heard = false; sil = 0; nspeech = 0; since = 0;
                     start_cmd(pos, 255, 0);
                 } else if (det) {
-                    heard = false; sil = 0; nspeech = 0;
+                    heard = false; sil = 0; nspeech = 0; since = 0;
                     start_cmd(pos, (uint8_t)(sc * 255), MS2S(CONFIG_RSX_KWS_PREROLL_MS));
                 }
                 s_req_cancel = false;
@@ -289,7 +315,9 @@ static void kws_task(void *arg)
                 if (audio_net_clients() == 0) wake_cmd_done();
                 continue;
             }
-            if (sp) { if (++nspeech >= 3) heard = true; sil = 0; }
+            /* tuz po wykryciu slychac jeszcze koncowke slowa i wlasny sygnal - to nie jest polecenie */
+            if (since < CMD_SKIP_MS) { since += 20; sp = false; sil = -20; }
+            if (sp) { if (++nspeech >= 5) heard = true; sil = 0; }
             else { nspeech = 0; sil += 20; }
             uint32_t ms = (pos - c.start) / 16;
             if (s_req_cancel) { s_req_cancel = false; end_cmd(pos, AF_END_HOST); }
